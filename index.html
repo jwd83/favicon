@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Emoji Favicon Generator</title>
+    <style>
+      :root {
+        --bg: #f3f5f7;
+        --card: #ffffff;
+        --text: #1f2933;
+        --muted: #617184;
+        --accent: #006adc;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        color: var(--text);
+        background: radial-gradient(circle at top, #ffffff 0%, var(--bg) 70%);
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+
+      .app {
+        width: min(680px, 100%);
+        background: var(--card);
+        border: 1px solid #d6dee6;
+        border-radius: 14px;
+        padding: 24px;
+        box-shadow: 0 10px 28px rgba(18, 34, 51, 0.08);
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-size: 1.5rem;
+      }
+
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+
+      .controls {
+        margin-top: 20px;
+        display: grid;
+        gap: 14px;
+      }
+
+      .emoji-input {
+        width: 100%;
+        font-size: 1.7rem;
+        text-align: center;
+        border: 1px solid #c7d3df;
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+
+      .emoji-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .emoji-buttons button {
+        border: 1px solid #c7d3df;
+        border-radius: 10px;
+        padding: 8px 12px;
+        background: #fff;
+        cursor: pointer;
+        font-size: 1.25rem;
+      }
+
+      .emoji-buttons button:hover {
+        border-color: var(--accent);
+      }
+
+      .preview-wrap {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .preview {
+        width: 64px;
+        height: 64px;
+        border: 1px dashed #b6c4d2;
+        border-radius: 12px;
+        background:
+          linear-gradient(45deg, #e2e8ef 25%, transparent 25%),
+          linear-gradient(-45deg, #e2e8ef 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #e2e8ef 75%),
+          linear-gradient(-45deg, transparent 75%, #e2e8ef 75%);
+        background-size: 14px 14px;
+        background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+        display: grid;
+        place-items: center;
+      }
+
+      .preview img {
+        width: 64px;
+        height: 64px;
+      }
+
+      .actions {
+        margin-top: 4px;
+      }
+
+      .actions button {
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 14px;
+        background: var(--accent);
+        color: #fff;
+        font-size: 0.95rem;
+        cursor: pointer;
+      }
+
+      .actions button:hover {
+        background: #0057b4;
+      }
+
+      .hint {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <h1>Emoji Favicon Generator</h1>
+      <p>Pick an emoji and download a transparent <code>favicon.svg</code>.</p>
+
+      <section class="controls">
+        <input
+          id="emojiInput"
+          class="emoji-input"
+          type="text"
+          inputmode="text"
+          aria-label="Emoji input"
+          value="🚀"
+        />
+        <p id="emojiHelp" class="hint" aria-live="polite"></p>
+
+        <div id="emojiButtons" class="emoji-buttons" aria-label="Emoji quick picks"></div>
+
+        <div class="preview-wrap">
+          <div class="preview">
+            <img id="previewImage" alt="Favicon preview" />
+          </div>
+          <span class="hint">Preview at 64x64</span>
+        </div>
+
+        <div class="actions">
+          <button id="downloadBtn" type="button">Download favicon.svg</button>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const quickPicks = ["🚀", "🔥", "⭐", "✅", "🎯", "🧠", "📦", "💡", "🌊", "🍕"];
+      const emojiInput = document.getElementById("emojiInput");
+      const emojiButtons = document.getElementById("emojiButtons");
+      const emojiHelp = document.getElementById("emojiHelp");
+      const previewImage = document.getElementById("previewImage");
+      const downloadBtn = document.getElementById("downloadBtn");
+
+      const escapeXml = (value) =>
+        value
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&apos;");
+
+      const firstGrapheme = (value) => {
+        const trimmed = value.trim();
+        if (!trimmed) return "";
+
+        if (typeof Intl !== "undefined" && Intl.Segmenter) {
+          const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+          const [{ segment } = {}] = segmenter.segment(trimmed);
+          return segment || "";
+        }
+        return Array.from(trimmed)[0] || "";
+      };
+
+      const buildSvg = (emoji) => {
+        const safeEmoji = escapeXml(emoji || "❓");
+        return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <text x="50%" y="50%" text-anchor="middle" dominant-baseline="central" font-size="360">${safeEmoji}</text>
+</svg>`;
+      };
+
+      const svgToDataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+      const getEmojiShortcutText = () => {
+        const platform = navigator.platform || "";
+        const userAgent = navigator.userAgent || "";
+        if (/Mac|iPhone|iPad|iPod/.test(platform) || /Mac|iPhone|iPad|iPod/.test(userAgent)) {
+          return "Control + Command + Space";
+        }
+        if (/Win/.test(platform) || /Windows/.test(userAgent)) {
+          return "Windows + .";
+        }
+        return "your system emoji shortcut";
+      };
+
+      const showEmojiHelp = () => {
+        emojiHelp.textContent = `Open the OS emoji picker with ${getEmojiShortcutText()}.`;
+      };
+
+      const refreshPreview = () => {
+        const emoji = firstGrapheme(emojiInput.value) || "❓";
+        if (emojiInput.value !== emoji) emojiInput.value = emoji;
+        const svg = buildSvg(emoji);
+        previewImage.src = svgToDataUrl(svg);
+      };
+
+      const downloadSvg = () => {
+        const emoji = firstGrapheme(emojiInput.value) || "❓";
+        if (emojiInput.value !== emoji) emojiInput.value = emoji;
+        const svg = buildSvg(emoji);
+        const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "favicon.svg";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      };
+
+      quickPicks.forEach((emoji) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = emoji;
+        button.setAttribute("aria-label", `Choose ${emoji}`);
+        button.addEventListener("click", () => {
+          emojiInput.value = emoji;
+          refreshPreview();
+        });
+        emojiButtons.append(button);
+      });
+
+      emojiInput.addEventListener("input", refreshPreview);
+      emojiInput.addEventListener("focus", showEmojiHelp);
+      emojiInput.addEventListener("click", showEmojiHelp);
+      downloadBtn.addEventListener("click", downloadSvg);
+      showEmojiHelp();
+      refreshPreview();
+    </script>
+  </body>
+</html>
