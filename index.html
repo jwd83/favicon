@@ -135,6 +135,9 @@
 
       .actions {
         margin-top: 4px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
       }
 
       .actions button {
@@ -151,6 +154,19 @@
         background: #0057b4;
       }
 
+      .actions button.secondary {
+        background: #30485f;
+      }
+
+      .actions button.secondary:hover {
+        background: #24384a;
+      }
+
+      .actions button:disabled {
+        opacity: 0.65;
+        cursor: wait;
+      }
+
       .hint {
         font-size: 0.85rem;
         color: var(--muted);
@@ -160,7 +176,10 @@
   <body>
     <main class="app">
       <h1>Emoji Favicon Generator</h1>
-      <p>Pick an emoji and download a transparent <code>favicon.svg</code>.</p>
+      <p>
+        Pick an emoji and download a transparent <code>favicon.svg</code> or
+        <code>favicon.ico</code>.
+      </p>
 
       <section class="controls">
         <input
@@ -184,6 +203,7 @@
 
         <div class="actions">
           <button id="downloadBtn" type="button">Download favicon.svg</button>
+          <button id="downloadIcoBtn" class="secondary" type="button">Download favicon.ico</button>
         </div>
       </section>
     </main>
@@ -371,6 +391,8 @@
       const emojiHelp = document.getElementById("emojiHelp");
       const previewImage = document.getElementById("previewImage");
       const downloadBtn = document.getElementById("downloadBtn");
+      const downloadIcoBtn = document.getElementById("downloadIcoBtn");
+      const androidIcoSize = 192;
 
       const escapeXml = (value) =>
         value
@@ -430,14 +452,90 @@
         if (emojiInput.value !== emoji) emojiInput.value = emoji;
         const svg = buildSvg(emoji);
         const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+        triggerDownload(blob, "favicon.svg");
+      };
+
+      const triggerDownload = (blob, fileName) => {
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = "favicon.svg";
+        link.download = fileName;
         document.body.append(link);
         link.click();
         link.remove();
         URL.revokeObjectURL(url);
+      };
+
+      const loadSvgImage = (svg) =>
+        new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error("Unable to load SVG image."));
+          img.src = svgToDataUrl(svg);
+        });
+
+      const renderPngFromSvg = async (svg, size) => {
+        const img = await loadSvgImage(svg);
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Canvas context unavailable.");
+        ctx.clearRect(0, 0, size, size);
+        ctx.drawImage(img, 0, 0, size, size);
+        return new Promise((resolve, reject) => {
+          canvas.toBlob((blob) => {
+            if (!blob) {
+              reject(new Error("PNG conversion failed."));
+              return;
+            }
+            resolve(blob);
+          }, "image/png");
+        });
+      };
+
+      const buildIcoBlob = async (pngBlob, size) => {
+        const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+        const headerBytes = 22;
+        const icoBytes = new Uint8Array(headerBytes + pngBytes.length);
+        const view = new DataView(icoBytes.buffer);
+
+        view.setUint16(0, 0, true);
+        view.setUint16(2, 1, true);
+        view.setUint16(4, 1, true);
+
+        icoBytes[6] = size >= 256 ? 0 : size;
+        icoBytes[7] = size >= 256 ? 0 : size;
+        icoBytes[8] = 0;
+        icoBytes[9] = 0;
+        view.setUint16(10, 1, true);
+        view.setUint16(12, 32, true);
+        view.setUint32(14, pngBytes.length, true);
+        view.setUint32(18, headerBytes, true);
+        icoBytes.set(pngBytes, headerBytes);
+
+        return new Blob([icoBytes], { type: "image/x-icon" });
+      };
+
+      const downloadIco = async () => {
+        const emoji = firstGrapheme(emojiInput.value) || "❓";
+        if (emojiInput.value !== emoji) emojiInput.value = emoji;
+        const svg = buildSvg(emoji);
+        downloadIcoBtn.disabled = true;
+        const originalLabel = downloadIcoBtn.textContent;
+        downloadIcoBtn.textContent = "Preparing favicon.ico...";
+
+        try {
+          const pngBlob = await renderPngFromSvg(svg, androidIcoSize);
+          const icoBlob = await buildIcoBlob(pngBlob, androidIcoSize);
+          triggerDownload(icoBlob, "favicon.ico");
+        } catch (error) {
+          console.error(error);
+          alert("Couldn't export favicon.ico. Try again in a modern browser.");
+        } finally {
+          downloadIcoBtn.disabled = false;
+          downloadIcoBtn.textContent = originalLabel;
+        }
       };
 
       emojiGroups.forEach((group) => {
@@ -471,6 +569,7 @@
       emojiInput.addEventListener("focus", showEmojiHelp);
       emojiInput.addEventListener("click", showEmojiHelp);
       downloadBtn.addEventListener("click", downloadSvg);
+      downloadIcoBtn.addEventListener("click", downloadIco);
       showEmojiHelp();
       refreshPreview();
     </script>
