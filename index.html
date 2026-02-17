@@ -63,6 +63,30 @@
         padding: 10px 12px;
       }
 
+      .emoji-picker {
+        display: grid;
+        gap: 10px;
+        max-height: 360px;
+        overflow-y: auto;
+        padding-right: 4px;
+      }
+
+      .emoji-group {
+        border: 1px solid #d6dee6;
+        border-radius: 10px;
+        background: #f9fbfd;
+        padding: 10px;
+      }
+
+      .emoji-group-title {
+        margin: 0 0 8px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #506173;
+      }
+
       .emoji-buttons {
         display: flex;
         flex-wrap: wrap;
@@ -149,7 +173,7 @@
         />
         <p id="emojiHelp" class="hint" aria-live="polite"></p>
 
-        <div id="emojiButtons" class="emoji-buttons" aria-label="Emoji quick picks"></div>
+        <div id="emojiPicker" class="emoji-picker" aria-label="Emoji quick picks"></div>
 
         <div class="preview-wrap">
           <div class="preview">
@@ -165,9 +189,185 @@
     </main>
 
     <script>
-      const quickPicks = ["🚀", "🔥", "⭐", "✅", "🎯", "🧠", "📦", "💡", "🌊", "🍕"];
+      const emojiGroups = [
+        {
+          name: "Faces",
+          emojis: [
+            "😀",
+            "😄",
+            "😁",
+            "😂",
+            "🤣",
+            "😊",
+            "🙂",
+            "😉",
+            "😍",
+            "😘",
+            "😎",
+            "🤓",
+            "🧐",
+            "🤩",
+            "🥳",
+            "😇",
+            "🤗",
+            "🤔",
+            "😴",
+            "🤤",
+            "😵",
+            "🥶",
+            "🥵",
+            "😱",
+            "🤯",
+            "😈",
+            "👻",
+            "🤖",
+            "👾",
+            "💀"
+          ]
+        },
+        {
+          name: "Symbols",
+          emojis: [
+            "✅",
+            "❌",
+            "⚠️",
+            "❗",
+            "❓",
+            "⭐",
+            "🌟",
+            "✨",
+            "⚡",
+            "🔥",
+            "💥",
+            "🎯",
+            "🏁",
+            "🎉",
+            "🎊",
+            "💡",
+            "🧠",
+            "🪄",
+            "🔒",
+            "🔓",
+            "🔑",
+            "🔔",
+            "📌",
+            "📍",
+            "🧩",
+            "🧪",
+            "📈",
+            "📉",
+            "🌀",
+            "♻️"
+          ]
+        },
+        {
+          name: "Tech",
+          emojis: [
+            "🚀",
+            "🛰️",
+            "⚙️",
+            "🛠️",
+            "🔧",
+            "🔩",
+            "🧰",
+            "💻",
+            "🖥️",
+            "⌨️",
+            "🖱️",
+            "📱",
+            "📲",
+            "🔋",
+            "🔌",
+            "💾",
+            "💿",
+            "📀",
+            "🧮",
+            "🖨️",
+            "📷",
+            "📹",
+            "🎧",
+            "🎙️",
+            "📡",
+            "🔬",
+            "🔭",
+            "📦",
+            "🧱",
+            "🗂️"
+          ]
+        },
+        {
+          name: "Nature",
+          emojis: [
+            "🌈",
+            "☀️",
+            "🌤️",
+            "⛅",
+            "🌧️",
+            "⛈️",
+            "❄️",
+            "🌊",
+            "🌙",
+            "🌎",
+            "🌍",
+            "🌏",
+            "🌱",
+            "🌿",
+            "🍀",
+            "🌴",
+            "🌵",
+            "🌸",
+            "🌼",
+            "🌻",
+            "🌹",
+            "🍁",
+            "🪴",
+            "🐝",
+            "🦋",
+            "🐢",
+            "🦊",
+            "🐼",
+            "🦄",
+            "🐳"
+          ]
+        },
+        {
+          name: "Food",
+          emojis: [
+            "🍕",
+            "🍔",
+            "🍟",
+            "🌮",
+            "🌯",
+            "🍜",
+            "🍣",
+            "🥟",
+            "🍛",
+            "🍝",
+            "🥗",
+            "🍳",
+            "🥪",
+            "🧇",
+            "🥞",
+            "🍩",
+            "🍪",
+            "🧁",
+            "🎂",
+            "🍰",
+            "🍫",
+            "🍿",
+            "🍎",
+            "🍓",
+            "🍊",
+            "🍉",
+            "🍌",
+            "🥑",
+            "🥥",
+            "☕"
+          ]
+        }
+      ];
       const emojiInput = document.getElementById("emojiInput");
-      const emojiButtons = document.getElementById("emojiButtons");
+      const emojiPicker = document.getElementById("emojiPicker");
       const emojiHelp = document.getElementById("emojiHelp");
       const previewImage = document.getElementById("previewImage");
       const downloadBtn = document.getElementById("downloadBtn");
@@ -240,16 +440,31 @@
         URL.revokeObjectURL(url);
       };
 
-      quickPicks.forEach((emoji) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = emoji;
-        button.setAttribute("aria-label", `Choose ${emoji}`);
-        button.addEventListener("click", () => {
-          emojiInput.value = emoji;
-          refreshPreview();
+      emojiGroups.forEach((group) => {
+        const section = document.createElement("section");
+        section.className = "emoji-group";
+
+        const title = document.createElement("h2");
+        title.className = "emoji-group-title";
+        title.textContent = group.name;
+
+        const row = document.createElement("div");
+        row.className = "emoji-buttons";
+
+        group.emojis.forEach((emoji) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = emoji;
+          button.setAttribute("aria-label", `Choose ${emoji}`);
+          button.addEventListener("click", () => {
+            emojiInput.value = emoji;
+            refreshPreview();
+          });
+          row.append(button);
         });
-        emojiButtons.append(button);
+
+        section.append(title, row);
+        emojiPicker.append(section);
       });
 
       emojiInput.addEventListener("input", refreshPreview);
